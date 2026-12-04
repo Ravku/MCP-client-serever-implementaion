@@ -1,0 +1,42 @@
+server:
+  port: 8080
+spring:
+  application:
+    name: careassist-${SERVICE_ROLE:gateway}
+  reactor:
+    context-propagation: auto
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/careassist}
+    username: ${DB_USER:careassist}
+    password: ${DB_PASSWORD:change-me-local-only}
+  ai:
+    mcp:
+      client:
+        enabled: false
+      server:
+        protocol: SSE
+        type: SYNC
+        name: careassist-${SERVICE_ROLE:gateway}
+        annotation-scanner:
+          enabled: true
+    openai:
+      api-key: ${AI_API_KEY:disabled}
+      base-url: ${AI_BASE_URL:https://api.openai.com}
+      chat:
+        options:
+          model: ${AI_MODEL:gpt-4o-mini}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+springdoc:
+  swagger-ui:
+    path: /swagger-ui
+careassist:
+  role: ${SERVICE_ROLE:gateway}
+  mcp:
+    patient: ${PATIENT_MCP_URL:http://localhost:8091}
+    lab: ${LAB_MCP_URL:http://localhost:8092}
+    appointment: ${APPOINTMENT_MCP_URL:http://localhost:8093}
+    document: ${DOCUMENT_MCP_URL:http://localhost:8094}

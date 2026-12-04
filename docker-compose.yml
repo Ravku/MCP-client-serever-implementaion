@@ -1,0 +1,90 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-careassist}
+      POSTGRES_USER: ${POSTGRES_USER:-careassist}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local-only}
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data", "./infra/postgres/init:/docker-entrypoint-initdb.d:ro"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U careassist -d careassist"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-change-me-local-only}
+    ports: ["8081:8080"]
+    volumes: ["./infra/keycloak:/opt/keycloak/data/import:ro"]
+  patient-mcp:
+    build: ./backend
+    environment:
+      SERVICE_ROLE: patient
+      DB_URL: jdbc:postgresql://postgres:5432/careassist
+      DB_USER: ${POSTGRES_USER:-careassist}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local-only}
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8081/realms/careassist}
+      OIDC_JWK_SET_URI: http://keycloak:8080/realms/careassist/protocol/openid-connect/certs
+    depends_on: { postgres: { condition: service_healthy } }
+    ports: ["8091:8080"]
+  lab-mcp:
+    build: ./backend
+    environment:
+      SERVICE_ROLE: lab
+      DB_URL: jdbc:postgresql://postgres:5432/careassist
+      DB_USER: ${POSTGRES_USER:-careassist}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local-only}
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8081/realms/careassist}
+      OIDC_JWK_SET_URI: http://keycloak:8080/realms/careassist/protocol/openid-connect/certs
+    depends_on: { postgres: { condition: service_healthy } }
+    ports: ["8092:8080"]
+  appointment-mcp:
+    build: ./backend
+    environment:
+      SERVICE_ROLE: appointment
+      DB_URL: jdbc:postgresql://postgres:5432/careassist
+      DB_USER: ${POSTGRES_USER:-careassist}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local-only}
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8081/realms/careassist}
+      OIDC_JWK_SET_URI: http://keycloak:8080/realms/careassist/protocol/openid-connect/certs
+    depends_on: { postgres: { condition: service_healthy } }
+    ports: ["8093:8080"]
+  document-mcp:
+    build: ./backend
+    environment:
+      SERVICE_ROLE: document
+      DB_URL: jdbc:postgresql://postgres:5432/careassist
+      DB_USER: ${POSTGRES_USER:-careassist}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local-only}
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8081/realms/careassist}
+      OIDC_JWK_SET_URI: http://keycloak:8080/realms/careassist/protocol/openid-connect/certs
+    depends_on: { postgres: { condition: service_healthy } }
+    ports: ["8094:8080"]
+  api:
+    build: ./backend
+    environment:
+      SERVICE_ROLE: gateway
+      DB_URL: jdbc:postgresql://postgres:5432/careassist
+      DB_USER: ${POSTGRES_USER:-careassist}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local-only}
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:8081/realms/careassist}
+      OIDC_JWK_SET_URI: http://keycloak:8080/realms/careassist/protocol/openid-connect/certs
+      AI_API_KEY: ${OPENAI_API_KEY:-disabled}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com}
+      AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
+      PATIENT_MCP_URL: http://patient-mcp:8080
+      LAB_MCP_URL: http://lab-mcp:8080
+      APPOINTMENT_MCP_URL: http://appointment-mcp:8080
+      DOCUMENT_MCP_URL: http://document-mcp:8080
+    depends_on: [patient-mcp, lab-mcp, appointment-mcp, document-mcp, keycloak]
+    ports: ["8080:8080"]
+  frontend:
+    build: ./frontend
+    depends_on: [api, keycloak]
+    ports: ["4200:80"]
+volumes:
+  pgdata:
